@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Coralynk journal · páginas propias</title>
+  <script type="module" src="../dist/coralynk-journal.js"></script>
+  <style>
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #f6f6f6; font-family: system-ui, sans-serif; }
+    main { width: min(1100px, 94vw); padding: 120px 0 80px; }
+  </style>
+</head>
+<body>
+  <main>
+    <!-- One <journal-page> per page, in reading order: page 1 is the first right-hand page. -->
+    <coralynk-journal id="journal" start="open">
+      <!-- An illustration on white: the defaults (writing area, contain, multiply) drop the white. -->
+      <journal-page src="pages/01-cloud.jpg" alt="Una nube sonriente"></journal-page>
+      <!-- A handwriting scan sized to the writing area (1295 x 1900). -->
+      <journal-page src="pages/02-scan.png" alt="Hoy respiré. Cuatro segundos dentro, cuatro fuera."></journal-page>
+      <!-- Full bleed: the whole sheet, cropped to fill, drawn as is. -->
+      <journal-page src="pages/03-wave.jpg" area="sheet" fit="cover" blend="normal" alt="Olas de color"></journal-page>
+      <!-- A transparent PNG on plain paper. -->
+      <journal-page src="pages/04-breathe.png" paper="plain" blend="normal" alt="Respiración completada"></journal-page>
+      <!-- No src: a blank dotted page. -->
+      <journal-page></journal-page>
+    </coralynk-journal>
+  </main>
+</body>
+</html>

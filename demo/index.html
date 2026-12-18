@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Coralynk journal · demo</title>
+  <script type="module" src="../dist/coralynk-journal.js"></script>
+  <style>
+    :root { color-scheme: light; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      /* background: radial-gradient(circle at 30% 20%, #f3e9fb, #f6f6f6 55%); */
+      font-family: system-ui, sans-serif;
+      color: #1d1626;
+    }
+    main { width: min(1100px, 94vw); padding: 48px 0; }
+    h1 { font-weight: 600; font-size: 28px; margin: 0 0 8px; }
+    p { margin: 0 0 24px; color: #5d5470; }
+    coralynk-journal { margin: 0 auto; }
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 16px; }
+    button {
+      font: inherit; padding: 8px 16px; border-radius: 999px; border: 1px solid #d9cfe8;
+      background: white; color: #3b2d4f; cursor: pointer;
+    }
+    button:hover { border-color: #9a66ea; }
+    output { display: block; text-align: center; margin-top: 8px; color: #8a78ad; font-size: 14px; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Tu journal, también en la web</h1>
+    <p>Arrastra una página o haz clic en un lado para pasarla. Flechas, Inicio y Fin con el foco en el journal.</p>
+    <coralynk-journal id="journal" start="closed-front"></coralynk-journal>
+    <div class="controls">
+      <button data-action="close-front">Cerrar (portada)</button>
+      <button data-action="prev">Anterior</button>
+      <button data-action="next">Siguiente</button>
+      <button data-action="close-back">Cerrar (contraportada)</button>
+    </div>
+    <output id="state">closed-front</output>
+  </main>
+  <script type="module">
+    const journal = document.getElementById('journal');
+    const state = document.getElementById('state');
+    const actions = {
+      'close-front': () => journal.close('front'),
+      prev: () => journal.prev(),
+      next: () => journal.next(),
+      'close-back': () => journal.close('back'),
+    };
+    document.querySelectorAll('[data-action]').forEach((b) =>
+      b.addEventListener('click', () => actions[b.dataset.action]()),
+    );
+    journal.addEventListener('journal-turn', (e) => {
+      state.textContent = `${e.detail.state} · turned ${e.detail.turned}/${journal.leafCount}`;
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="132" height="112" viewBox="0 0 132 112">
+  <!-- The three sparkles printed at the top of each page in journal.png, redrawn as vectors
+       in the brand purple (#9A66EA) and coral (#FB6C74) so they stay sharp at any size. -->
+  <g fill="none" stroke-linejoin="round" stroke-width="7">
+    <path stroke="#9A66EA" d="M44 18 C47 40 52 45 72 50 C52 55 47 60 44 82 C41 60 36 55 16 50 C36 45 41 40 44 18 Z"/>
+    <path stroke="#FB6C74" d="M96 8 C98 21 101 24 113 27 C101 30 98 33 96 46 C94 33 91 30 79 27 C91 24 94 21 96 8 Z"/>
+    <path stroke="#FB6C74" d="M92 62 C94 74 97 77 108 80 C97 83 94 86 92 98 C90 86 87 83 76 80 C87 77 90 74 92 62 Z"/>
+  </g>
+</svg>

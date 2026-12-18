@@ -1,0 +1,29 @@
+{
+  "_doc": "Fractions of the parent image size. Sheet is relative to book-body; writingArea is relative to page-sheet; ribbon is relative to book-body.",
+  "bookBody": {
+    "width": 1498,
+    "height": 2094
+  },
+  "sheet": {
+    "x": 0.02003,
+    "y": 0.01624,
+    "w": 0.93458,
+    "h": 0.95511,
+    "width": 1400,
+    "height": 2000
+  },
+  "writingArea": {
+    "x": 0.05,
+    "y": 0.025,
+    "w": 0.925,
+    "h": 0.95
+  },
+  "ribbon": {
+    "x": 0.02804,
+    "y": 0.0,
+    "w": 0.03605,
+    "h": 0.73639,
+    "width": 54,
+    "height": 1542
+  }
+}
