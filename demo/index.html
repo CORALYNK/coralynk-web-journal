@@ -26,6 +26,8 @@
       background: white; color: #3b2d4f; cursor: pointer;
     }
     button:hover { border-color: #9a66ea; }
+    label { display: inline-flex; align-items: center; gap: 8px; color: #3b2d4f; }
+    select { font: inherit; padding: 8px 12px; border-radius: 999px; border: 1px solid #d9cfe8; background: white; }
     output { display: block; text-align: center; margin-top: 8px; color: #8a78ad; font-size: 14px; }
   </style>
 </head>
@@ -39,6 +41,12 @@
       <button data-action="prev">Anterior</button>
       <button data-action="next">Siguiente</button>
       <button data-action="close-back">Cerrar (contraportada)</button>
+      <label>Modelo
+        <select id="variant">
+          <option value="default">Rosa</option>
+          <option value="gray">Gris</option>
+        </select>
+      </label>
     </div>
     <output id="state">closed-front</output>
   </main>
@@ -54,6 +62,9 @@
     document.querySelectorAll('[data-action]').forEach((b) =>
       b.addEventListener('click', () => actions[b.dataset.action]()),
     );
+    document.getElementById('variant').addEventListener('change', (e) => {
+      journal.variant = e.target.value;
+    });
     journal.addEventListener('journal-turn', (e) => {
       state.textContent = `${e.detail.state} · turned ${e.detail.turned}/${journal.leafCount}`;
     });

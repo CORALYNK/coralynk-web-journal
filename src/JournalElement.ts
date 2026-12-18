@@ -8,6 +8,8 @@
  * Attributes:
  * - `start`: `closed-front` (default), `open` or `closed-back`.
  * - `label`: accessible name (default "Journal de Coralynk").
+ * - `variant`: the journal model, `default` (pink) or `gray` (grey linen). Can be changed at any
+ *   time, also through the `variant` property. Unknown values fall back to `default`.
  *
  * Content: one `<journal-page>` child per page, in reading order, each with an image drawn
  * over the base blank page (see `JournalPageElement`), or the `pages` property. Without
@@ -16,7 +18,7 @@
  * Events: `journal-turn` (bubbles, composed) with `detail: { turned, state }` after every
  * turn settles.
  */
-import { loadFonts, loadImages, type Images } from './assets';
+import { DEFAULT_VARIANT, loadFonts, loadImages, parseVariant, type Images, type JournalVariant } from './assets';
 import { bookFromPages, facesUsing, imageSources, pageNumber, SAMPLE_BOOK, type Book, type PageSpec } from './book/content';
 import { readPageElement } from './JournalPageElement';
 import { BLEED, CANVAS_VIEW, RIBBON_TAIL_RECT, SCENE, type Rect } from './book/geometry';
@@ -91,7 +93,7 @@ const SWIPE_DISTANCE = 40;
 export class CoralynkJournalElement extends HTMLElement {
   static readonly tagName = 'coralynk-journal';
   static get observedAttributes(): string[] {
-    return ['label'];
+    return ['label', 'variant'];
   }
 
   private canvas: HTMLCanvasElement;
@@ -195,6 +197,16 @@ export class CoralynkJournalElement extends HTMLElement {
     this.goTo(Math.min(Math.max(this.turned, 1), this.book.leaves.length - 1));
   }
 
+  /**
+   * The journal model: `default` (pink) or `gray` (grey linen). Reflected to the `variant`
+   * attribute. Anything else reads as `default`.
+   */
+  get variant(): JournalVariant {
+    return parseVariant(this.getAttribute('variant')) ?? DEFAULT_VARIANT;
+  }
+  set variant(value: JournalVariant) {
+    this.setAttribute('variant', value);
+  }
   /** Closes the book on its front cover (default) or its back cover. */
   close(end: 'front' | 'back' = 'front'): void {
     this.goTo(end === 'front' ? 0 : this.book.leaves.length);
@@ -267,8 +279,14 @@ export class CoralynkJournalElement extends HTMLElement {
     this.press = null;
   }
 
-  attributeChangedCallback(name: string): void {
+  attributeChangedCallback(name: string, oldValue: string | null, newValue: string | null): void {
     if (name === 'label') this.updateLabel();
+    if (name === 'variant' && oldValue !== newValue) {
+      if (newValue !== null && parseVariant(newValue) === null) {
+        console.warn(`[coralynk-journal] unknown variant "${newValue}", using "${DEFAULT_VARIANT}"`);
+      }
+      void this.applyVariant();
+    }
   }
 
   // --- Setup ------------------------------------------------------------------------------
@@ -371,8 +389,13 @@ export class CoralynkJournalElement extends HTMLElement {
     }
     this.started = true;
     try {
-      const [images] = await Promise.all([loadImages(), loadFonts()]);
-      this.images = images;
+      // The variant can change while the images load; load again until it settles.
+      let variant: JournalVariant;
+      do {
+        variant = this.variant;
+        const [images] = await Promise.all([loadImages(variant), loadFonts()]);
+        this.images = images;
+      } while (variant !== this.variant);
     } catch (error) {
       console.error('[coralynk-journal] could not load the journal assets', error);
       return;
@@ -382,6 +405,23 @@ export class CoralynkJournalElement extends HTMLElement {
     this.canvas.classList.add('ready');
   }
 
+  /** Swaps the covers for the current variant's, once its images are decoded. */
+  private async applyVariant(): Promise<void> {
+    // Before the first load finishes, `start` picks the variant up itself.
+    if (this.images === null) return;
+    const variant = this.variant;
+    try {
+      const images = await loadImages(variant);
+      // A later change wins.
+      if (variant !== this.variant) return;
+      this.images = images;
+      this.faceCanvases.clear();
+      this.renderer?.clearTextures();
+      this.schedule();
+    } catch (error) {
+      console.error(`[coralynk-journal] could not load the "${variant}" variant`, error);
+    }
+  }
   private resize(): void {
     const rect = this.getBoundingClientRect();
     if (rect.width === 0 || rect.height === 0) return;

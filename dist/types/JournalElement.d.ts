@@ -1,3 +1,24 @@
+/**
+ * `<coralynk-journal>`: the Coralynk journal as a web component.
+ *
+ * Drag a page (or a cover) to fold it over the spine, or click a side to turn it. Arrow keys,
+ * Page Up / Page Down, Home and End work when the element has focus. The book can be closed on
+ * its front or its back cover.
+ *
+ * Attributes:
+ * - `start`: `closed-front` (default), `open` or `closed-back`.
+ * - `label`: accessible name (default "Journal de Coralynk").
+ * - `variant`: the journal model, `default` (pink) or `gray` (grey linen). Can be changed at any
+ *   time, also through the `variant` property. Unknown values fall back to `default`.
+ *
+ * Content: one `<journal-page>` child per page, in reading order, each with an image drawn
+ * over the base blank page (see `JournalPageElement`), or the `pages` property. Without
+ * either, the built-in sample entries are shown.
+ *
+ * Events: `journal-turn` (bubbles, composed) with `detail: { turned, state }` after every
+ * turn settles.
+ */
+import { type JournalVariant } from './assets';
 import { type Book, type PageSpec } from './book/content';
 import { type BookState } from './book/model';
 export interface JournalTurnDetail {
@@ -51,11 +72,17 @@ export declare class CoralynkJournalElement extends HTMLElement {
     goTo(turned: number): void;
     /** Opens the book at its first spread. */
     open(): void;
+    /**
+     * The journal model: `default` (pink) or `gray` (grey linen). Reflected to the `variant`
+     * attribute. Anything else reads as `default`.
+     */
+    get variant(): JournalVariant;
+    set variant(value: JournalVariant);
     /** Closes the book on its front cover (default) or its back cover. */
     close(end?: 'front' | 'back'): void;
     connectedCallback(): void;
     disconnectedCallback(): void;
-    attributeChangedCallback(name: string): void;
+    attributeChangedCallback(name: string, oldValue: string | null, newValue: string | null): void;
     /** Pages from the `<journal-page>` children, or `null` when there are none. */
     private childPages;
     private buildBook;
@@ -68,6 +95,8 @@ export declare class CoralynkJournalElement extends HTMLElement {
     private makeController;
     private createRenderer;
     private start;
+    /** Swaps the covers for the current variant's, once its images are decoded. */
+    private applyVariant;
     private resize;
     private schedule;
     private readonly onFrame;

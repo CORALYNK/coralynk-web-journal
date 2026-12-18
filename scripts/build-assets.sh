@@ -6,15 +6,19 @@
 #
 # Needs ImageMagick 6 (`convert`) with WebP support, and fonttools with brotli for the fonts
 # (`pip install fonttools brotli`; set PYFTSUBSET if `pyftsubset` is not on PATH).
+# `variant="gray"` is rebuilt only if assets/source/cover-photo.jpeg exists (a photo of the printed journal).
 # The generated files are committed, so `npm run build` needs neither tool.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
 SRC=assets/source
 OUT=assets/generated
+# One folder per journal model: front-cover, back-cover, board (inside of a cover) and book-body.
+DEFAULT=$OUT/variants/default
+GRAY=$OUT/variants/gray
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
-mkdir -p "$OUT"
+mkdir -p "$OUT" "$OUT/variants/default" "$OUT/variants/gray"
 
 # Every book image is scaled to this height (book-body.png is 1498 x 2094). 1500 px keeps the
 # book sharp up to about 750 CSS px tall on a 2x screen.
@@ -42,7 +46,7 @@ relief() {
 # at the spine, so they are squared with board colour.
 convert "$SRC/book-body.png" \
   \( -size 90x2094 xc:"$BOARD" \) -gravity west -compose DstOver -composite \
-  -resize "${BODY_W}x${BODY_H}!" "${WEBP[@]}" "$OUT/book-body.webp"
+  -resize "${BODY_W}x${BODY_H}!" "${WEBP[@]}" "$DEFAULT/book-body.webp"
 
 # --- Page sheet ----------------------------------------------------------------------------
 convert "$SRC/page-sheet.png" -resize "${SHEET_W}x${SHEET_H}!" "${WEBP[@]}" "$OUT/page-sheet.webp"
@@ -69,7 +73,7 @@ convert "$TMP/hinge-r.png" +level 30%,70% "$TMP/hinge.png"
 convert "$TMP/fill.png" "$TMP/edge.png" -compose Overlay -composite "$TMP/board.png"
 # Inside of a cover: no hinge groove.
 convert "$TMP/board.png" "$TMP/silhouette.png" -alpha off -compose CopyOpacity -composite \
-  "${WEBP[@]}" "$OUT/cover-board.webp"
+  "${WEBP[@]}" "$DEFAULT/board.webp"
 convert "$TMP/board.png" "$TMP/hinge.png" -compose Overlay -composite "$TMP/board-hinge.png"
 
 # Masks of the brand artwork, placed on a cover-sized canvas.
@@ -96,7 +100,7 @@ convert "$TMP/board-hinge.png" \
   "$TMP/front-heart-r.png" -compose Overlay -composite \
   "$TMP/front-word-r.png" -compose Overlay -composite \
   "$TMP/silhouette.png" -alpha off -compose CopyOpacity -composite \
-  "${WEBP[@]}" "$OUT/cover-front.webp"
+  "${WEBP[@]}" "$DEFAULT/front-cover.webp"
 
 # --- Back cover: small debossed heart, seen with the spine on the right ----------------------
 # Built in that orientation (not flopped afterwards) so the heart reads the right way round and
@@ -115,8 +119,99 @@ convert "$TMP/fill.png" \
   "$TMP/back-shade.png" -compose Multiply -composite \
   "$TMP/back-heart-r.png" -compose Overlay -composite \
   "$TMP/silhouette-l.png" -alpha off -compose CopyOpacity -composite \
-  "${WEBP[@]}" "$OUT/cover-back.webp"
+  "${WEBP[@]}" "$DEFAULT/back-cover.webp"
 
+# =============================================================================================
+# Gray linen variant (`variant="gray"`): the same four images in cloth, in variants/gray/.
+# The default (pink) images above stay as they are.
+# The weave comes from a photo of the printed journal, assets/source/cover-photo.jpeg. The photo
+# is not committed. Without it this section is skipped and the committed gray images stay.
+# =============================================================================================
+if [ -f "$SRC/cover-photo.jpeg" ]; then
+# Cloth colour, sampled from the photo of the printed journal (assets/source/cover-photo.jpeg).
+GRAY_BOARD='#776F62'
+# The grain is noise and costs many bytes. This ImageMagick build ignores -quality for WebP, so
+# the covers are encoded to a target size instead (about 100 KB keeps the grain sharp at the
+# sizes the book is shown at). The inside board only shows as a thin rim, so it gets less.
+CLOTH=(-define webp:method=6 -define webp:target-size=105000)
+# The weave comes from a clean patch of the back cover in the photo, in grey, with the lighting
+# divided out so only the linen grain is left (50% grey, flat). It is scaled to the cover and
+# used as a multiplier on the cloth colour, so the average colour stays GRAY_BOARD. The photo is
+# 1055 px wide and the cover 1052 px, so the grain stays sharp.
+convert "$SRC/cover-photo.jpeg" -crop 900x1260+75+60 +repage -colorspace gray "$TMP/patch.png"
+convert "$TMP/patch.png" \( +clone -blur 0x35 \) \
+  -fx 'min(max(0.5*u/max(v,0.02),0),1)' -depth 16 \
+  -resize "${COVER_W}x${BODY_H}!" -unsharp 0x0.8+0.5+0 \
+  -fx '0.5+(u-0.5)*1.4' "$TMP/weave.png"
+# Cloth with a soft blotchy variation in tone, like the photo, and a light from the top left.
+# The blotches are low-resolution noise scaled up smoothly (no edge effects, unlike a big blur).
+# The fill is 1.25x lighter and the weave 1.6x, so the weave can lighten as well as darken.
+cloth() {  # $1 output, $2 weave
+  convert -size "${COVER_W}x${BODY_H}" xc:"$GRAY_BOARD" -evaluate multiply 1.25 \
+    \( "$2" -evaluate multiply 1.6 \) -compose Multiply -composite \
+    \( -size 7x10 xc:gray50 -attenuate 0.6 +noise Gaussian -colorspace gray -filter Cubic -resize "${COVER_W}x${BODY_H}!" -level 20%,80% \) \
+    -compose SoftLight -composite \
+    \( -size "$(( BODY_H * 2 ))x$(( BODY_H * 2 ))" gradient:gray62-gray42 -rotate -35 +repage -gravity center -crop "${COVER_W}x${BODY_H}+0+0" +repage \) \
+    -compose SoftLight -composite "$1"
+}
+cloth "$TMP/gray-fill.png" "$TMP/weave.png"
+# The back cover gets the weave turned half way round, so the two covers are not copies.
+convert "$TMP/weave.png" -rotate 180 "$TMP/weave-back.png"
+cloth "$TMP/gray-fill-back.png" "$TMP/weave-back.png"
+# Book body: the pink board border becomes the same cloth. Chroma separates the board from the
+# cream pages.
+convert "$SRC/book-body.png" \
+  \( -size 90x2094 xc:"$BOARD" \) -gravity west -compose DstOver -composite \
+  -resize "${BODY_W}x${BODY_H}!" "$TMP/body-pink.png"
+convert "$TMP/body-pink.png" -alpha extract "$TMP/body-alpha.png"
+convert "$TMP/body-pink.png" -alpha off -fx 'max(r,max(g,b))-min(r,min(g,b))' \
+  -level 10%,22% "$TMP/body-board-mask.png"
+convert -size "${BODY_W}x${BODY_H}" xc:"$GRAY_BOARD" -evaluate multiply 1.25 \
+  \( "$TMP/weave.png" -gravity center -background gray50 -extent "${BODY_W}x${BODY_H}" -evaluate multiply 1.6 \) \
+  -compose Multiply -composite \
+  \( "$TMP/body-pink.png" -alpha off -colorspace gray -level 40%,90% \) -compose Overlay -composite \
+  "$TMP/body-cloth.png"
+convert "$TMP/body-pink.png" -alpha off "$TMP/body-cloth.png" "$TMP/body-board-mask.png" -composite \
+  "$TMP/body-alpha.png" -compose CopyOpacity -composite "${CLOTH[@]}" "$GRAY/book-body.webp"
+# Inside of a cover: cloth with a rounded edge, no hinge groove.
+convert "$TMP/gray-fill.png" "$TMP/edge.png" -compose Overlay -composite "$TMP/gray-board.png"
+convert "$TMP/gray-board.png" "$TMP/silhouette.png" -alpha off -compose CopyOpacity -composite \
+  -define webp:method=6 -define webp:target-size=45000 "$GRAY/board.webp"
+# A deboss presses the cloth flat and darkens it, with a soft bevel at the edge.
+# $1 mask, $2 bevel sigma, $3 darkness (0 to 100, lower is darker)
+deboss() {
+  convert "$1" -blur 0x0.8 "$TMP/d-mask.png"
+  relief "$1" "$2" "$TMP/d-relief.png" press
+  convert "$TMP/d-mask.png" -negate -level 0,100% +level "$3%,100%" "$TMP/d-shade.png"
+}
+# Applies a deboss to a cloth: the weave is smoothed inside the mask, then darkened and lit.
+# $1 cloth, $2 mask, $3 bevel sigma, $4 darkness, $5 output
+press_on() {
+  deboss "$2" "$3" "$4"
+  convert "$1" \( "$1" -blur 0x2.2 \) "$TMP/d-mask.png" -composite \
+    "$TMP/d-shade.png" -compose Multiply -composite \
+    "$TMP/d-relief.png" -compose Overlay -composite "$5"
+}
+# Front cover: only the heart, a little above the middle, as on the printed journal.
+place "$TMP/heart.png" $(( COVER_W * 28 / 100 )) center "+${CENTRE_X}-$(( BODY_H * 12 / 100 ))" "$TMP/gray-front-heart.png"
+press_on "$TMP/gray-fill.png" "$TMP/gray-front-heart.png" 1.6 50 "$TMP/gray-front-cloth.png"
+convert "$TMP/gray-front-cloth.png" \
+  "$TMP/hinge.png" -compose Overlay -composite \
+  "$TMP/edge.png" -compose Overlay -composite \
+  "$TMP/silhouette.png" -alpha off -compose CopyOpacity -composite \
+  "${CLOTH[@]}" "$GRAY/front-cover.webp"
+# Back cover: the wordmark near the bottom edge, with the spine on the right (built in that
+# orientation, so the type reads the right way round and the light still comes from the top left).
+place "$TMP/word.png" $(( COVER_W * 35 / 100 )) south "-${CENTRE_X}+$(( BODY_H * 8 / 100 ))" "$TMP/gray-back-word.png"
+press_on "$TMP/gray-fill-back.png" "$TMP/gray-back-word.png" 1.0 45 "$TMP/gray-back-cloth.png"
+convert "$TMP/gray-back-cloth.png" \
+  "$TMP/edge-l.png" -compose Overlay -composite \
+  "$TMP/hinge-l.png" -compose Overlay -composite \
+  "$TMP/silhouette-l.png" -alpha off -compose CopyOpacity -composite \
+  "${CLOTH[@]}" "$GRAY/back-cover.webp"
+else
+  echo "assets/source/cover-photo.jpeg not found: keeping the committed gray variant images." >&2
+fi
 # --- Ribbon --------------------------------------------------------------------------------
 convert "$SRC/ribbon.png" -resize "x$(( 1542 * BODY_H / 2094 ))" "${WEBP[@]}" "$OUT/ribbon.webp"
 

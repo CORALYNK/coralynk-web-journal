@@ -10,7 +10,7 @@ You author the pages as images drawn over the base blank page (see
 [Authoring pages](#authoring-pages)). Without them, it shows built-in sample entries. It reads
 no real data.
 
-The bundle is a single JavaScript file of about 210 KB (140 KB gzipped). Its own images and
+The bundle is a single JavaScript file of about 615 KB (445 KB gzipped, since the images are already compressed). Its own images and
 fonts are inlined, so the only requests it makes are for your page images. It needs no
 framework.
 
@@ -43,6 +43,7 @@ around it.
 |-----------|--------|---------|
 | `start`   | `closed-front`, `open` (first spread), `closed-back` | `closed-front` |
 | `label`   | Accessible name | `Journal de Coralynk` |
+| `variant` | The journal model: `default` (pink) or `gray` (grey linen). Unknown values use `default`. Can be changed at any time. | `default` |
 
 ### API
 
@@ -55,6 +56,7 @@ journal.open();          // first spread
 journal.close('front');  // or 'back'
 journal.turned;          // leaves on the left once the current turn settles
 journal.state;           // 'closed-front' | 'open' | 'closed-back'
+journal.variant = 'gray'; // switch the model; same as the `variant` attribute
 
 journal.addEventListener('journal-turn', (e) => {
   console.log(e.detail.turned, e.detail.state);
@@ -183,14 +185,23 @@ images:
 
 | File | What it is |
 |------|------------|
-| `book-body.webp` | The book body with square spine-side corners, so the two halves meet at the spine |
-| `cover-front.webp` | New front cover: the body silhouette as a board, with the heart and wordmark debossed and a hinge groove |
-| `cover-back.webp` | New back cover, spine on the right, with a small debossed heart |
-| `cover-board.webp` | Inside of a cover. Endpapers are painted over it |
+| `variants/<variant>/book-body.webp` | The book body with square spine-side corners, so the two halves meet at the spine |
+| `variants/<variant>/front-cover.webp` | Front cover, with the heart debossed and a hinge groove |
+| `variants/<variant>/back-cover.webp` | Back cover, spine on the right |
+| `variants/<variant>/board.webp` | Inside of a cover. Endpapers are painted over it |
 | `tree.webp` | The tree and waves cut from `journal.png`, separated from the paper and dot grid by colour so they can go on any page |
 | `logo-heart.webp`, `wordmark.webp` | Logo and wordmark for the endpapers and title page |
 | `page-sheet.webp`, `ribbon.webp` | Scaled to the book's size |
 | `*.woff2` | Latin subsets of the two fonts |
+
+Each journal model (`variant`) has its own folder in `assets/generated/variants/` with the four
+images above:
+
+- `default`: pink board. The heart and the CORALYNK wordmark are debossed on the front cover and a small heart on the back.
+- `gray`: grey linen. The heart is debossed on the front cover and the wordmark on the back. The weave is taken from a photo of the printed journal, `source/cover-photo.jpeg`. The photo is not committed: without it the script keeps the committed gray images, and with it the gray images are rebuilt.
+
+To add a model, make a folder with those four files, import them in `src/assets.ts` and add the
+name to `VARIANT_URLS`.
 
 `assets/drawn/sparkles.svg` redraws the sparkles printed on the pages of `journal.png` as a
 vector, in the brand purple and coral.
